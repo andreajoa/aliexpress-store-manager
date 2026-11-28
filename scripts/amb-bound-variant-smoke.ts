@@ -32,4 +32,19 @@ assert.equal(ambBoundInventory(explicit, [make("sku-cn", { available: false }), 
 assert.equal(ambBoundInventory(explicit, [make("sku-cn", { available: false }), second]).available, false);
 assert.equal(ambBoundInventory(explicit, [first, second]).stock, 2);
 assert.equal(ambBoundInventory(binding, [first, second]).stock, 0);
+const jewelry = make("jewelry-blue", {
+  attributes: { "Gem Color": "blue", "Metal Color": "1CT and 1CT" },
+});
+assert.equal(resolveAmbBoundVariant({ ...binding, color: "Blue" }, "One Size", [jewelry]), jewelry);
+assert.throws(() => resolveAmbBoundVariant({ ...binding, color: "1CT and 1CT" }, "One Size", [jewelry]));
+const ring = make("ring-7", { attributes: { "Main Stone Color": "Silver", "Ring Size": "7" } });
+assert.equal(resolveAmbBoundVariant({ ...binding, color: "Silver" }, "7", [ring]), ring);
+assert.throws(() => resolveAmbBoundVariant({ ...binding, color: "Silver" }, "8", [ring]));
+const belt = make("belt-105", { attributes: { Color: "Black", "Belt Length": "105CM" } });
+assert.equal(resolveAmbBoundVariant({ ...binding, color: "Black" }, "105CM", [belt]), belt);
+const single = make("belt-default", { attributes: { "Ships From": "United States" } });
+const defaultBinding = { ...binding, color: "Default", sourceSkuIdsBySize: { "One Size": single.sourceSkuId } };
+assert.equal(resolveAmbBoundVariant(defaultBinding, "One Size", [single]), single);
+assert.throws(() => resolveAmbBoundVariant(defaultBinding, "One Size", [belt]));
+assert.throws(() => resolveAmbBoundVariant({ ...binding, color: "Default" }, "One Size", [single, { ...single, sourceSkuId: "other" }]));
 console.log("AMB EXACT SKU RESOLUTION: PASS (duplicates, wrong identity/color/size, stock, bags, parser compatibility)");

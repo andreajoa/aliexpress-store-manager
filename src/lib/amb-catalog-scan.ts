@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 
 import { parseAmbBridgeConfig, type AmbProductBinding } from "./amb-bridge-contract";
 import { resolveAmbBoundVariant } from "./amb-bound-variant.ts";
-import { ambVariantSize } from "./amb-variant-attributes.ts";
+import { ambVariantColor, ambVariantSize } from "./amb-variant-attributes.ts";
 import {
   inferAmbBinding,
   normalizeAmbColor,
@@ -93,9 +93,8 @@ function supplierRowsFromProducts(products: Array<{
 }>): Array<AmbSupplierVariantSnapshot & { sourceSkuId: string | null; attributes: unknown; available: boolean }> {
   return products.flatMap((product) => product.variants.flatMap((variant) => {
     const attributes = record(variant.attributes);
-    const color = text(attributes.Color);
+    const color = ambVariantColor(attributes);
     const size = ambVariantSize(attributes);
-    if (!color) return [];
     const rawCost = variant.costPrice ? Number(variant.costPrice.toString()) : null;
     return [{
       sourceProductId: product.sourceProductId,
