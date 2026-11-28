@@ -1,4 +1,4 @@
-import { ambVariantSize } from "./amb-variant-attributes.ts";
+import { ambVariantColor, ambVariantSize } from "./amb-variant-attributes.ts";
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -49,9 +49,9 @@ export function buildAmbExportLineageEntry(input: {
 
   for (const variant of input.variants) {
     const attributes = record(variant.attributes);
-    const color = text(attributes.Color);
+    const color = ambVariantColor(attributes);
     const size = ambVariantSize(attributes);
-    if (!color || !size) continue;
+    if (!size) continue;
 
     let group = byColor.get(color);
     if (!group) {

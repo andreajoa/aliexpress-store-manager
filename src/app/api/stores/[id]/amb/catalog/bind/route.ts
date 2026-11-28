@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 
 import { normalizeAmbColor } from "@/lib/amb-catalog-detector";
-import { ambVariantSize } from "@/lib/amb-variant-attributes";
+import { ambVariantColor, ambVariantSize } from "@/lib/amb-variant-attributes";
 import { resolveAmbBoundVariant } from "@/lib/amb-bound-variant";
 import { prisma } from "@/lib/prisma";
 
@@ -97,7 +97,7 @@ export async function POST(
 
     const matchingVariants = product.variants.filter((variant) => {
       const attrs = record(variant.attributes);
-      return normalizeAmbColor(attrs.Color) === normalizeAmbColor(color);
+      return normalizeAmbColor(ambVariantColor(attrs)) === normalizeAmbColor(color);
     });
 
     if (!matchingVariants.length) {
