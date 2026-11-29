@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import ts from "typescript";
 import { loadAmbRepositoryCatalog, ambCatalogRepositoryPaths } from "../src/lib/amb-catalog-repository.ts";
 import { loadAmbGitHubCatalog } from "../src/lib/amb-catalog-github.ts";
 import { inferAmbBinding, parseAmbGeneratedProductsSource, type AmbCatalogProduct } from "../src/lib/amb-catalog-detector.ts";
@@ -17,7 +18,20 @@ const read = async (path: string) => {
 const release = JSON.parse(await readFile(root ? resolve(root, "imports/products-20261004-release.json") : new URL("release.json", fixture), "utf8"));
 const baseline: AmbCatalogProduct[] = JSON.parse(await readFile(new URL("baseline.json", fixture), "utf8"));
 const catalog = await loadAmbRepositoryCatalog(read);
-const direct = parseAmbGeneratedProductsSource((await read("app/generated-products.ts")).source);
+// The independent legacy JSON reader needs trailing commas removed from valid
+// TypeScript data. Token positions keep punctuation inside strings untouched.
+function withoutTrailingCommas(source: string) {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, source);
+  const tokens: Array<{ kind: ts.SyntaxKind; start: number }> = [];
+  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) tokens.push({ kind, start: scanner.getTokenPos() });
+  const chars = [...source];
+  for (let index = 0; index < tokens.length - 1; index++) {
+    if (tokens[index].kind === ts.SyntaxKind.CommaToken && [ts.SyntaxKind.CloseBraceToken, ts.SyntaxKind.CloseBracketToken].includes(tokens[index + 1].kind)) chars[tokens[index].start] = " ";
+  }
+  return chars.join("");
+}
+assert.equal(withoutTrailingCommas('["literal,]",]'), '["literal,]" ]');
+const direct = parseAmbGeneratedProductsSource(withoutTrailingCommas((await read("app/generated-products.ts")).source));
 const expected = [...baseline, ...direct.filter((row) => release.approvedSlugs.includes(row.slug))];
 const sorted = (rows: AmbCatalogProduct[]) => [...rows].sort((a, b) => a.slug.localeCompare(b.slug));
 assert.equal(baseline.length, release.baseProducts);
@@ -34,7 +48,9 @@ const withFuture = (approved: boolean) => loadAmbRepositoryCatalog(async (path) 
   const value = await read(path);
   if (path !== "app/generated-products.ts") return value;
   // Append after the established literal rows without shifting their index.
-  let source = value.source.replace("\n];", `,\n${futureSource}\n];`);
+  const end = value.source.indexOf("\n];");
+  const separator = value.source.slice(0, end).trimEnd().endsWith(",") ? "" : ",";
+  let source = value.source.replace("\n];", `${separator}\n${futureSource}\n];`);
   if (approved) source = source.replace("export const approvedNewProductSlugs = new Set<string>([", `export const approvedNewProductSlugs = new Set<string>(["${future.slug}",`);
   assert.notEqual(source, value.source);
   return { ...value, source };
